@@ -1156,6 +1156,27 @@ def pagina_checador():
     html = open('checador.html', encoding='utf-8').read()
     return html, 200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}
 
+# Checador movil con link propio: misma app (index.html) en modo solo checador.
+# Tras iniciar sesion abre directo el checador movil, sin el menu de modulos.
+@app.route('/checar')
+@app.route('/checar/')
+def pagina_checar():
+    html = open('index.html', encoding='utf-8').read()
+    extra = ('<script>window.CM_SOLO=true;</script>'
+             '<link rel="manifest" href="/checar/manifest.json">'
+             '<meta name="theme-color" content="#162f4e">')
+    html = html.replace('<title>CIRA</title>', '<title>Checador CIRA</title>' + extra, 1)
+    return html, 200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, no-cache, must-revalidate', 'Pragma': 'no-cache'}
+
+@app.route('/checar/manifest.json')
+def manifest_checar():
+    return jsonify({
+        'name': 'Checador CIRA', 'short_name': 'Checador',
+        'start_url': '/checar', 'scope': '/checar', 'display': 'standalone',
+        'background_color': '#f5f5f5', 'theme_color': '#162f4e',
+        'icons': [{'src': '/cira-icon-web.svg', 'sizes': 'any', 'type': 'image/svg+xml', 'purpose': 'any maskable'}]
+    })
+
 @app.route('/checador/admin')
 @app.route('/checador-admin.html')
 def pagina_checador_admin():
