@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Checador CIRA</title>
+<link rel="icon" href="/cira-icon-web.svg">
+<link rel="manifest" href="/checar/manifest.json">
+<meta name="theme-color" content="#162f4e">
+<style>
+:root{--gd:#162f4e;--gm:#3078c6;--ok:#2e7d32;--ng:#c62828;--ts:#616161;--br:#e0e0e0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f5f5;color:#212121;min-height:100vh}
+.hdr{background:var(--gd);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.hdr img{height:34px;background:#fff;border-radius:8px;padding:3px}
+.hdr h1{font-size:19px}.hdr .sub{font-size:12px;opacity:.8}
+.wrap{padding:14px;max-width:520px;margin:0 auto}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.06);margin-bottom:12px}
+.reloj{font-size:44px;font-weight:800;text-align:center;color:var(--gd);font-variant-numeric:tabular-nums;line-height:1.1}
+.fecha{text-align:center;color:var(--ts);font-size:14px;margin-top:2px;text-transform:capitalize}
+.row{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #eee;font-size:15px}
+.row .ic{font-size:22px;width:30px;text-align:center}
+.lbl{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ts);display:block;margin-bottom:4px}
+.in{width:100%;padding:12px;border:1.5px solid var(--br);border-radius:10px;font-size:20px;font-weight:700;letter-spacing:2px}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--ng);font-weight:700}
+.b{border:0;border-radius:8px;color:#fff;cursor:pointer;font-weight:600}
+.foto{width:64px;height:64px;border-radius:50%;object-fit:cover}
+.btns{display:flex;gap:10px;margin-top:12px}
+.btns button{flex:1;border:0;border-radius:14px;padding:20px 8px;font-size:20px;font-weight:800;color:#fff;cursor:pointer}
+.btns button:disabled{opacity:.5}
+#err{color:var(--ng);font-size:14px;min-height:18px;margin-top:6px;text-align:center}
+#okmsg{display:none;position:fixed;inset:0;background:rgba(22,47,78,.92);color:#fff;z-index:10;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:22px;font-weight:700;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="hdr"><img src="/logo-cira.png" alt="CIRA"><div><h1>Checador</h1><div class="sub">Entrada y salida</div></div></div>
+<div class="wrap">
+  <div class="card">
+    <div class="reloj" id="reloj">--:--</div>
+    <div class="fecha" id="fecha"></div>
+    <div class="row" style="margin-top:12px"><span class="ic">&#128100;</span><div style="flex:1">
+      <span class="lbl">Número de empleado</span>
+      <input id="numero" class="in" inputmode="numeric" autocomplete="off" placeholder="Ej. 101"></div></div>
+    <div class="row"><span class="ic">&#128205;</span><div style="flex:1" id="gps">Obteniendo ubicación…</div>
+      <button class="b" style="background:#888;padding:6px 10px;font-size:13px" onclick="ubicar()">&#8635;</button></div>
+    <div class="row"><span class="ic">&#129331;</span><div style="flex:1" id="foto-txt">Toma una selfie para checar</div>
+      <img id="foto-prev" class="foto" style="display:none" alt="">
+      <label class="b" style="background:var(--gm);padding:8px 12px;font-size:14px">&#128247; Foto<input type="file" accept="image/*" capture="user" style="display:none" onchange="tomarFoto(this)"></label></div>
+    <div id="err"></div>
+    <div class="btns">
+      <button id="b-ent" style="background:var(--ok)" onclick="checar('Entrada')">Entrada</button>
+      <button id="b-sal" style="background:var(--ng)" onclick="checar('Salida')">Salida</button>
+    </div>
+  </div>
+</div>
+<div id="okmsg" onclick="this.style.display='none'"></div>
+<script>
+var pos = null, foto = null, geo = null;
+function $(id){ return document.getElementById(id); }
+function tic(){
+  var d = new Date();
+  $('reloj').textContent = d.toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  $('fecha').textContent = d.toLocaleDateString('es-MX', {weekday: 'long', day: 'numeric', month: 'long'});
+}
+tic(); setInterval(tic, 1000);
+function ubicar(){
+  var el = $('gps');
+  if (!navigator.geolocation) { el.innerHTML = '<span class="bad">Tu celular no permite ubicación</span>'; return; }
+  el.textContent = 'Obteniendo ubicación…';
+  if (geo !== null) navigator.geolocation.clearWatch(geo);
+  geo = navigator.geolocation.watchPosition(function(p){
+    pos = {lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy};
+    el.innerHTML = '<span class="ok">Ubicación lista</span> <span style="color:#888;font-size:12px">(±' + Math.round(pos.acc) + ' m)</span>';
+  }, function(e){
+    pos = null;
+    el.innerHTML = '<span class="bad">' + (e.code === 1 ? 'Permite el acceso a tu ubicación en el navegador' : 'No se pudo obtener tu ubicación. Activa el GPS.') + '</span>';
+  }, {enableHighAccuracy: true, maximumAge: 10000, timeout: 20000});
+}
+ubicar();
+function limpiarFoto(){ foto = null; $('foto-prev').style.display = 'none'; $('foto-txt').textContent = 'Toma una selfie para checar'; }
+function tomarFoto(inp){
+  var f = inp.files && inp.files[0];
+  if (!f) return;
+  var img = new Image(), url = URL.createObjectURL(f);
+  img.onload = function(){
+    var k = Math.min(1, 720 / Math.max(img.width, img.height));
+    var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob(function(b){
+      foto = b; $('foto-prev').src = URL.createObjectURL(b); $('foto-prev').style.display = '';
+      $('foto-txt').innerHTML = '<span class="ok">Foto lista</span>'; $('err').textContent = '';
+    }, 'image/jpeg', 0.8);
+  };
+  img.onerror = function(){ $('err').textContent = 'No se pudo leer la foto. Toma otra.'; };
+  img.src = url; inp.value = '';
+}
+function checar(tipo){
+  var numero = $('numero').value.trim();
+  if (!numero) { $('err').textContent = 'Escribe tu número de empleado.'; return; }
+  if (!pos) { $('err').textContent = 'Espera a que se obtenga tu ubicación.'; return; }
+  if (!foto) { $('err').textContent = 'Primero toma tu selfie.'; return; }
+  $('err').textContent = '';
+  $('b-ent').disabled = $('b-sal').disabled = true;
+  var fd = new FormData();
+  fd.append('numero', numero); fd.append('tipo', tipo);
+  fd.append('lat', pos.lat); fd.append('lng', pos.lng); fd.append('precision', pos.acc);
+  fd.append('foto', foto, 'selfie.jpg');
+  fetch('/api/cira/checar', {method: 'POST', body: fd})
+    .then(function(r){ return r.json().catch(function(){ return {error: 'Error ' + r.status}; }); })
+    .then(function(d){
+      if (!d.ok) throw new Error(d.error || 'No se pudo checar');
+      var m = $('okmsg');
+      m.textContent = '';
+      [d.nombre, tipo + ' registrada · ' + d.hora, d.sucursal, d.retardo_min ? 'Retardo: ' + d.retardo_min + ' min' : ''].forEach(function(t){
+        if (t) { var div = document.createElement('div'); div.textContent = t; m.appendChild(div); }
+      });
+      m.style.display = 'flex';
+      setTimeout(function(){ m.style.display = 'none'; }, 4000);
+      limpiarFoto(); $('numero').value = '';
+    })
+    .catch(function(e){ $('err').textContent = e.message || 'Error de conexión'; })
+    .then(function(){ $('b-ent').disabled = $('b-sal').disabled = false; });
+}
+</script>
+</body>
+</html>

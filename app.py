@@ -1156,16 +1156,11 @@ def pagina_checador():
     html = open('checador.html', encoding='utf-8').read()
     return html, 200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}
 
-# Checador movil con link propio: misma app (index.html) en modo solo checador.
-# Tras iniciar sesion abre directo el checador movil, sin el menu de modulos.
+# Checador movil con link propio y sin iniciar sesion: numero de empleado + GPS + selfie.
 @app.route('/checar')
 @app.route('/checar/')
 def pagina_checar():
-    html = open('index.html', encoding='utf-8').read()
-    extra = ('<script>window.CM_SOLO=true;</script>'
-             '<link rel="manifest" href="/checar/manifest.json">'
-             '<meta name="theme-color" content="#162f4e">')
-    html = html.replace('<title>CIRA</title>', '<title>Checador CIRA</title>' + extra, 1)
+    html = open('checar.html', encoding='utf-8').read()
     return html, 200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, no-cache, must-revalidate', 'Pragma': 'no-cache'}
 
 @app.route('/checar/manifest.json')
@@ -1437,6 +1432,17 @@ def cm_checar():
     u = _cm_usuario(request.form.get('usuario_email'))
     if not u:
         return jsonify({'error': 'No tienes acceso al checador móvil'}), 403
+    return _cm_registrar(u)
+
+@app.route('/api/cira/checar', methods=['POST'])
+def cm_checar_publico():
+    """Link /checar sin sesion: solo numero de empleado + GPS + selfie."""
+    if not (request.form.get('numero') or '').strip():
+        return jsonify({'error': 'Escribe tu número de empleado'}), 400
+    return _cm_registrar(None)
+
+def _cm_registrar(u):
+    """u = usuario con sesion, o None (link publico /checar: numero obligatorio)."""
     tipo = (request.form.get('tipo') or '').lower()
     if tipo not in ('entrada', 'salida'):
         return jsonify({'error': 'Elige Entrada o Salida'}), 400
@@ -1474,7 +1480,8 @@ def cm_checar():
         ultima = datetime.datetime.fromisoformat(previas[-1]['hora'].replace('Z', '+00:00'))
         if (ahora - ultima).total_seconds() < 60:
             return jsonify({'error': f"{e['nombre']} ya checó su {previas[-1]['tipo']} hace un momento."}), 409
-    ruta = 'checador_movil/' + ahora.strftime('%Y%m') + '/' + _cm_slug(u['email']) + '_' + ahora.strftime('%d%H%M%S') + '.jpg'
+    quien = _cm_slug(u['email']) if u else 'link_' + _cm_slug(str(e['numero']).lower())
+    ruta = 'checador_movil/' + ahora.strftime('%Y%m') + '/' + quien + '_' + ahora.strftime('%d%H%M%S') + '.jpg'
     try:
         _asegurar_bucket()
         r = requests.post(SB_URL + '/storage/v1/object/' + CM_BUCKET + '/' + ruta,
@@ -1490,7 +1497,7 @@ def cm_checar():
             'sucursal': sucursal, 'metodo': 'Móvil', 'lat': lat, 'lng': lng,
             'precision_m': precision, 'distancia_m': dist, 'foto': ruta,
             'dispositivo': (request.headers.get('User-Agent') or '')[:120],
-            'nota': 'Móvil · registró ' + u['email']}
+            'nota': ('Móvil · registró ' + u['email']) if u else 'Móvil · link /checar'}
     try:
         sb.insert('checadas', fila, return_rows=False)
     except Exception as ex:
