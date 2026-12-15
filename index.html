@@ -2141,6 +2141,7 @@ function cmEmail(){ return currentUser ? currentUser.email : ''; }
 function cmJson(r){ return r.json().catch(function(){ return {error: 'Error ' + r.status}; }); }
 function cmAbrir(){
   showPage('checm');
+  var bk = document.querySelector('#page-checm .back'); if (bk) bk.style.display = window.CM_SOLO ? 'none' : '';
   clearInterval(_cm.reloj);
   var tic = function(){
     var d = new Date();
@@ -2155,7 +2156,7 @@ function cmAbrir(){
   cmCargar();
   cmUbicar();
 }
-function cmSalir(){ clearInterval(_cm.reloj); if (_cm.geo !== null && navigator.geolocation) navigator.geolocation.clearWatch(_cm.geo); _cm.geo = null; showPage('menu'); }
+function cmSalir(){ if (window.CM_SOLO) return; clearInterval(_cm.reloj); if (_cm.geo !== null && navigator.geolocation) navigator.geolocation.clearWatch(_cm.geo); _cm.geo = null; showPage('menu'); }
 function cmDist(a, b, c, d){
   var r = 6371000, p1 = a * Math.PI / 180, p2 = c * Math.PI / 180, dp = (c - a) * Math.PI / 180, dl = (d - b) * Math.PI / 180;
   var x = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
@@ -2321,6 +2322,11 @@ function authInit() {
     document.getElementById('user-bar-email').textContent = currentUser.email;
   }
   applyTabAccess();
+  // Link /checar: entrar directo al checador movil, sin el menu de modulos
+  if (window.CM_SOLO && currentUser) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', cmAbrir);
+    else cmAbrir();
+  }
 }
 
 function showLogin() {
