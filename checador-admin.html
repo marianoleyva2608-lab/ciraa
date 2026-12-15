@@ -92,7 +92,7 @@
     <h2>Acceso de administrador</h2>
     <p class="ayuda">Entra con el email y PIN de tu cuenta de CIRA (rol administrador).</p>
     <form id="fLogin">
-      <label>Email <input type="email" id="lEmail" autocomplete="username" required></label>
+      <label>Email <input type="email" id="lEmail" autocomplete="off" required></label>
       <label>PIN <input type="password" id="lPin" inputmode="numeric" autocomplete="current-password" required></label>
       <button class="btn btn-primario" style="width:100%">Entrar</button>
       <p class="estado" id="lMsg" style="color:var(--error)"></p>
@@ -252,7 +252,6 @@
   function entrar() { $('vLogin').hidden = true; $('vApp').hidden = false; $('btnSalir').hidden = false; cargarEmpleados().then(cargarHoy); }
   function salir() { cred = null; try { sessionStorage.removeItem('cira_admin'); } catch (e) {} $('vApp').hidden = true; $('vLogin').hidden = false; $('btnSalir').hidden = true; }
   $('btnSalir').addEventListener('click', salir);
-  try { var u = JSON.parse(localStorage.getItem('mantos_user') || 'null'); if (u && u.email) $('lEmail').value = u.email; } catch (e) {}
   $('fLogin').addEventListener('submit', function (e) {
     e.preventDefault(); $('lMsg').textContent = '';
     cred = { email: $('lEmail').value.trim().toLowerCase(), pin: $('lPin').value.trim() };
