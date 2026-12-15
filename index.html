@@ -247,7 +247,7 @@ window._jsQRLoaded=false;
       .then(function(d){
         if(d.ok){
           // Guardar sesión (misma clave que authInit)
-          var sess={id:d.id||'',nombre:d.nombre||e,email:e,rol:d.rol||'usuario',permisos:d.permisos||''};
+          var sess={id:d.id||'',nombre:d.nombre||e,email:e,rol:d.rol||'usuario',permisos:d.permisos||'',admin_token:d.admin_token||''};
           localStorage.setItem('mantos_user', JSON.stringify(sess));
           currentUser=sess;
           document.getElementById('ap-login').style.display='none';
@@ -2350,7 +2350,7 @@ function doLogin() {
     .then(r => r.json())
     .then(d => {
       if (d.error) { document.getElementById('auth-err').textContent = d.error; return; }
-      currentUser = {id: d.id, nombre: d.nombre, email: d.email, rol: d.rol||'usuario', permisos: d.permisos||''};
+      currentUser = {id: d.id, nombre: d.nombre, email: d.email, rol: d.rol||'usuario', permisos: d.permisos||'', admin_token: d.admin_token||''};
       localStorage.setItem('mantos_user', JSON.stringify(currentUser));
       authInit();
     });

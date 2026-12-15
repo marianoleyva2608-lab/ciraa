@@ -276,8 +276,11 @@ def login_user():
     if not rows:
         return jsonify({'error': 'Email o PIN incorrecto'}), 401
     row = rows[0]
-    return jsonify({'ok': True, 'id': row['id'], 'nombre': row['nombre'], 'email': row['email'],
-                     'rol': row['rol'] or 'usuario', 'permisos': row['permisos'] or ''})
+    resp = {'ok': True, 'id': row['id'], 'nombre': row['nombre'], 'email': row['email'],
+            'rol': row['rol'] or 'usuario', 'permisos': row['permisos'] or ''}
+    if row.get('rol') == 'admin' and SB_KEY:
+        resp['admin_token'] = _admin_token(row['email'])   # entra al admin del checador sin volver a pedir PIN
+    return jsonify(resp)
 
 @app.route('/api/users/verify', methods=['POST'])
 def verify_user():
@@ -1123,8 +1126,36 @@ except Exception:
 def _ahora():
     return datetime.datetime.now(_TZ)
 
+_ADMIN_TOKEN_DIAS = 30
+
+def _admin_token(email):
+    """Token firmado que se entrega al admin al iniciar sesion en la app (dura 30 dias)."""
+    import hmac
+    exp = str(int((_ahora() + datetime.timedelta(days=_ADMIN_TOKEN_DIAS)).timestamp()))
+    firma = hmac.new(SB_KEY.encode(), (email + '|' + exp).encode(), hashlib.sha256).hexdigest()
+    return base64.urlsafe_b64encode((email + '|' + exp).encode()).decode() + '.' + firma
+
+def _admin_por_token(token):
+    import hmac
+    try:
+        cuerpo, firma = token.split('.', 1)
+        email, exp = base64.urlsafe_b64decode(cuerpo.encode()).decode().split('|')
+    except Exception:
+        return False
+    esperada = hmac.new(SB_KEY.encode(), (email + '|' + exp).encode(), hashlib.sha256).hexdigest()
+    if not SB_KEY or not hmac.compare_digest(firma, esperada) or int(exp) < _ahora().timestamp():
+        return False
+    try:
+        rows = sb.select('users', select='rol', email='eq.' + email)
+    except Exception:
+        return False
+    return bool(rows) and rows[0].get('rol') == 'admin'
+
 def _es_admin():
-    """Las rutas de administración piden email + PIN de un usuario con rol admin."""
+    """Las rutas de administración piden email + PIN de un admin, o el token que recibe al entrar a la app."""
+    token = (request.headers.get('X-Admin-Token') or '').strip()
+    if token:
+        return _admin_por_token(token)
     email = (request.headers.get('X-Admin-Email') or '').strip().lower()
     pin = (request.headers.get('X-Admin-Pin') or '').strip()
     if not email or not pin:

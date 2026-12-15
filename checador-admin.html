@@ -200,10 +200,13 @@
   function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
   var cred = null;
   try { cred = JSON.parse(sessionStorage.getItem('cira_admin') || 'null'); } catch (e) {}
+  // Si ya entro a la app como admin, usar su token y no pedir email/PIN otra vez
+  if (!cred) { try { var app = JSON.parse(localStorage.getItem('mantos_user') || 'null'); if (app && app.admin_token) cred = { token: app.admin_token, email: app.email }; } catch (e) {} }
 
   function api(url, opts) {
     opts = opts || {};
-    opts.headers = Object.assign({ 'Content-Type': 'application/json', 'X-Admin-Email': cred ? cred.email : '', 'X-Admin-Pin': cred ? cred.pin : '' }, opts.headers || {});
+    var h = cred && cred.token ? { 'X-Admin-Token': cred.token } : { 'X-Admin-Email': cred ? cred.email : '', 'X-Admin-Pin': cred ? cred.pin : '' };
+    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, h, opts.headers || {});
     return fetch(url, opts).then(function (r) {
       return r.json().catch(function () { return { ok: false, error: 'Error ' + r.status }; }).then(function (d) {
         if (r.status === 403) { salir(); throw new Error(d.error); }
