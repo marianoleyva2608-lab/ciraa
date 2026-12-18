@@ -327,9 +327,9 @@
     if (individual()) {
       // 51x25 mm: logo chico a la izquierda, textos a la derecha, código abajo a todo lo ancho.
       W = 408; H = 200; CW = 408; CH = 200;
-      LOGO_W = 104; LOGO_H = Math.round(104 * d.logoH / d.logoW); LOGO_X = 4; LOGO_Y = Math.round((H - LOGO_H) / 2);
-      TXT_X = 112; TXT_W = 292; NOMBRE_Y = 2; NOMBRE_ALTO = 60;
-      LINEAS = [{ campo: 'talla', y: 64, h: 22, prefijo: 'Talla: ' }, { campo: 'color', y: 88, h: 22, prefijo: 'Color: ' }];
+      LOGO_W = 128; LOGO_H = Math.round(128 * d.logoH / d.logoW); LOGO_X = 4; LOGO_Y = Math.round((H - LOGO_H) / 2);
+      TXT_X = 136; TXT_W = 268; NOMBRE_Y = 6; NOMBRE_ALTO = 50;
+      LINEAS = [{ campo: 'talla', y: 62, h: 20, prefijo: 'Talla: ' }, { campo: 'color', y: 86, h: 20, prefijo: 'Color: ' }];
       BAR_W = TXT_W; BAR_Y = 118; BAR_H = 44; COD_Y = 166; COD_H = 22; MODULO_MAX = 2; COMPACTO = true;
     } else {
       W = 815; H = 1215; CW = 407.5; CH = 405;
