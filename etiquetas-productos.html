@@ -327,10 +327,10 @@
     if (individual()) {
       // 51x25 mm: logo chico a la izquierda, textos a la derecha, código abajo a todo lo ancho.
       W = 408; H = 200; CW = 408; CH = 200;
-      LOGO_W = 120; LOGO_H = Math.round(120 * d.logoH / d.logoW); LOGO_X = 6; LOGO_Y = Math.max(2, Math.round((82 - LOGO_H) / 2));
-      TXT_X = 132; TXT_W = 270; NOMBRE_Y = 2; NOMBRE_ALTO = 42;
-      LINEAS = [{ campo: 'talla', y: 45, h: 18, prefijo: 'Talla: ' }, { campo: 'color', y: 64, h: 18, prefijo: 'Color: ' }];
-      BAR_W = 396; BAR_Y = 104; BAR_H = 44; COD_Y = 152; COD_H = 22; MODULO_MAX = 2; COMPACTO = true;
+      LOGO_W = 104; LOGO_H = Math.round(104 * d.logoH / d.logoW); LOGO_X = 4; LOGO_Y = Math.round((H - LOGO_H) / 2);
+      TXT_X = 112; TXT_W = 292; NOMBRE_Y = 2; NOMBRE_ALTO = 60;
+      LINEAS = [{ campo: 'talla', y: 64, h: 22, prefijo: 'Talla: ' }, { campo: 'color', y: 88, h: 22, prefijo: 'Color: ' }];
+      BAR_W = TXT_W; BAR_Y = 118; BAR_H = 44; COD_Y = 166; COD_H = 22; MODULO_MAX = 2; COMPACTO = true;
     } else {
       W = 815; H = 1215; CW = 407.5; CH = 405;
       LOGO_W = d.logoW; LOGO_H = d.logoH; LOGO_Y = d.logoY; TXT_W = d.txtW;
@@ -665,13 +665,13 @@
     });
     var b = barra(p);
     if (b) {
-      var x = Math.round(ox + (CW - b.ancho) / 2), negro = true;
+      var x = Math.round(ox + TXT_X + (BAR_W - b.ancho) / 2), negro = true;
       b.anchos.forEach(function (a) {
         if (negro) c.fillRect(x, oy + BAR_Y, a * b.modulo, BAR_H);
         x += a * b.modulo; negro = !negro;
       });
       c.font = COD_H + 'px Arial';
-      c.fillText(b.codigo, ox + CW / 2, oy + COD_Y);
+      c.fillText(b.codigo, ox + TXT_X + BAR_W / 2, oy + COD_Y);
     }
   }
 
@@ -758,9 +758,9 @@
       });
       var b = barra(p);
       if (b) {
-        var pb = aPagina(o.x + (CW - b.ancho) / 2, o.y + BAR_Y, b.ancho, BAR_H);
+        var pb = aPagina(o.x + TXT_X + (BAR_W - b.ancho) / 2, o.y + BAR_Y, b.ancho, BAR_H);
         z.push('^BY' + b.modulo + ',3,' + BAR_H + '^FO' + pb.x + ',' + pb.y + '^BCI,' + BAR_H + ',N,N^FD' + (b.subsetC ? '>;' : '>:') + b.codigo + '^FS');
-        var pc = aPagina(o.x + (CW - BAR_W) / 2, o.y + COD_Y, BAR_W, COD_H);
+        var pc = aPagina(o.x + TXT_X, o.y + COD_Y, BAR_W, COD_H);
         z.push('^FO' + pc.x + ',' + pc.y + '^A0I,' + COD_H + ',' + COD_H + '^FB' + BAR_W + ',1,0,C,0^FD' + b.codigo + '^FS');
       }
     });
