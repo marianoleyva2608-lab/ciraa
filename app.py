@@ -1330,6 +1330,22 @@ def empleados_editar(eid):
     except Exception as ex:
         return _error_bd(ex)
 
+@app.route('/api/cira/empleados/<int:eid>', methods=['DELETE'])
+def empleados_borrar(eid):
+    """Borra al empleado. La base borra tambien sus checadas (ON DELETE CASCADE),
+    asi que si tiene historial se avisa y se exige ?con_historial=1."""
+    if not _es_admin(): return _no_admin()
+    try:
+        if request.args.get('con_historial') != '1' and \
+           sb.select('checadas', select='id', limit=1, empleado_id='eq.' + str(eid)):
+            return jsonify({'ok': False, 'tiene_historial': True,
+                            'error': 'Tiene checadas registradas.'}), 409
+        if not sb.delete('empleados', id='eq.' + str(eid)):
+            return jsonify({'ok': False, 'error': 'No existe ese empleado.'}), 404
+        return jsonify({'ok': True})
+    except Exception as ex:
+        return _error_bd(ex)
+
 @app.route('/api/cira/checadas', methods=['GET'])
 def checadas_lista():
     if not _es_admin(): return _no_admin()

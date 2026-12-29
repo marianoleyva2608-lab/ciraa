@@ -178,6 +178,7 @@
           <div class="acciones">
             <button class="btn btn-primario" id="eGuardar">Guardar</button>
             <button type="button" class="btn" id="eNuevo">Limpiar / nuevo</button>
+            <button type="button" class="peligro" id="eBorrar" hidden>Borrar empleado</button>
             <span class="estado" id="eMsg"></span>
           </div>
         </form>
@@ -201,7 +202,7 @@
       </div>
       <div class="panel">
         <h2>Empleados</h2>
-        <p class="ayuda">Da clic en un empleado para editarlo o darlo de baja.</p>
+        <p class="ayuda">Da clic en un empleado para editarlo, darlo de baja o borrarlo. Si ya no trabaja aquí, usa Baja: conserva sus checadas para los reportes.</p>
         <div class="tabla-wrap"><table>
           <thead><tr><th>Núm.</th><th>Nombre</th><th>Puesto</th><th>Sucursal</th><th>Horario</th><th class="num">Tolerancia</th><th>Estado</th></tr></thead>
           <tbody id="eTabla"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
@@ -321,16 +322,31 @@
     }).catch(function () {});
   }
   function limpiar() {
-    $('fEmp').reset(); $('eId').value = ''; $('eTit').textContent = 'Nuevo empleado'; $('eNumero').disabled = false; $('eMsg').textContent = '';
+    $('fEmp').reset(); $('eId').value = ''; $('eTit').textContent = 'Nuevo empleado'; $('eNumero').disabled = false; $('eBorrar').hidden = true; $('eMsg').textContent = '';
   }
   function editar(e) {
     $('eId').value = e.id; $('eNumero').value = e.numero; $('eNumero').disabled = true; $('eNombre').value = e.nombre;
     $('ePuesto').value = e.puesto || ''; $('eSucursal').value = e.sucursal || ''; $('eEmail').value = e.email || '';
     $('eEntrada').value = (e.hora_entrada || '09:00').slice(0, 5); $('eSalida').value = (e.hora_salida || '18:00').slice(0, 5);
-    $('eTol').value = e.tolerancia_min; $('eActivo').value = e.activo ? '1' : '0';
+    $('eTol').value = e.tolerancia_min; $('eActivo').value = e.activo ? '1' : '0'; $('eBorrar').hidden = false;
     $('eTit').textContent = 'Editar: ' + e.nombre; $('eMsg').textContent = ''; window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   $('eNuevo').addEventListener('click', limpiar);
+  function borrar(id, nombre, conHistorial) {
+    $('eBorrar').disabled = true;
+    api('/api/cira/empleados/' + id + (conHistorial ? '?con_historial=1' : ''), { method: 'DELETE' }).then(function (d) {
+      if (d.tiene_historial) {
+        if (confirm(nombre + ' ya tiene checadas. Si lo borras, también se borra todo su historial de asistencia y no se puede recuperar.\n\nPara conservarlo, cancela y cambia su Estado a Baja.\n\n¿Borrar todo?')) borrar(id, nombre, true);
+        return;
+      }
+      if (!d.ok) { $('eMsg').style.color = 'var(--error)'; $('eMsg').textContent = d.error; return; }
+      limpiar(); $('eMsg').style.color = 'var(--ok)'; $('eMsg').textContent = nombre + ' se borró.'; cargarEmpleados();
+    }).catch(function () {}).then(function () { $('eBorrar').disabled = false; });
+  }
+  $('eBorrar').addEventListener('click', function () {
+    var id = $('eId').value, e = empleados.filter(function (x) { return String(x.id) === id; })[0];
+    if (e && confirm('¿Borrar a ' + e.numero + ' · ' + e.nombre + '? No se puede deshacer.')) borrar(id, e.nombre, false);
+  });
   $('fEmp').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var id = $('eId').value, body = { nombre: $('eNombre').value, puesto: $('ePuesto').value, sucursal: $('eSucursal').value, email: $('eEmail').value,
