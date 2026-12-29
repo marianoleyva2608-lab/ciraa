@@ -242,7 +242,7 @@ window._jsQRLoaded=false;
     var e=document.getElementById('ap-email').value.trim().toLowerCase();
     var p=document.getElementById('ap-pin').value;
     document.getElementById('ap-err').textContent='';
-    fetch('/api/users/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,pin:p})})
+    fetch('/api/users/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,pin:p,sesion:true})})
       .then(function(r){return r.json().catch(function(){return {error:'El servidor respondio con error '+r.status+'. Revisa los Logs de ciraa en Easypanel.'};});})
       .then(function(d){
         if(d.ok){
@@ -2346,7 +2346,7 @@ function doLogin() {
   const email = document.getElementById('au-email').value.trim();
   const pin   = document.getElementById('au-pin').value.trim();
   if (!email || !pin) { document.getElementById('auth-err').textContent='Completa todos los campos'; return; }
-  fetch('/api/users/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,pin})})
+  fetch('/api/users/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,pin,sesion:true})})
     .then(r => r.json())
     .then(d => {
       if (d.error) { document.getElementById('auth-err').textContent = d.error; return; }
@@ -2383,6 +2383,7 @@ function doRegister() {
 function doLogout() {
   currentUser = null;
   localStorage.removeItem('mantos_user');
+  fetch('/api/users/logout', {method:'POST'}).catch(function(){});
   // Mostrar splash de nuevo para login
   var l=document.getElementById('ap-landing');
   if(l){l.style.display='flex';l.style.opacity='1';}
