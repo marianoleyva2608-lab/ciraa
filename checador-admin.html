@@ -88,7 +88,7 @@
 
 <main>
   <!-- Acceso -->
-  <section class="panel login" id="vLogin">
+  <section class="panel login" id="vLogin" hidden>
     <h2>Acceso de administrador</h2>
     <p class="ayuda">Entra con el email y PIN de tu cuenta de CIRA (rol administrador).</p>
     <form id="fLogin">
@@ -183,6 +183,23 @@
         </form>
       </div>
       <div class="panel">
+        <h2>Subir lista de empleados</h2>
+        <p class="ayuda">Elige un Excel (.xlsx) o CSV, o pega los nombres, uno por línea. Columnas: Número, Nombre, Puesto, Sucursal, Entrada, Salida, Tolerancia y Email; solo Nombre es obligatorio. Sin número, se asigna solo. <a href="#" id="iPlantilla">Descargar plantilla</a></p>
+        <form class="form" id="fImp">
+          <label style="grid-column: 1 / -1">Archivo <input type="file" id="iArchivo" accept=".xlsx,.xlsm,.csv,.txt"></label>
+          <label style="grid-column: 1 / -1">O pega la lista <textarea id="iTexto" rows="5" placeholder="101, PEREZ LOPEZ ANA" style="font:inherit;padding:8px 10px;border:2px solid #c9d3dd;border-radius:4px"></textarea></label>
+          <div class="acciones">
+            <button class="btn btn-primario" id="iRevisar">Revisar lista</button>
+            <button type="button" class="btn btn-primario" id="iSubir" hidden></button>
+            <span class="estado" id="iMsg" role="status"></span>
+          </div>
+        </form>
+        <div class="tabla-wrap" id="iPrevia" style="margin-top:14px" hidden><table>
+          <thead><tr><th>Núm.</th><th>Nombre</th><th>Resultado</th><th>Detalle</th></tr></thead>
+          <tbody id="iTabla"></tbody>
+        </table></div>
+      </div>
+      <div class="panel">
         <h2>Empleados</h2>
         <p class="ayuda">Da clic en un empleado para editarlo o darlo de baja.</p>
         <div class="tabla-wrap"><table>
@@ -198,15 +215,15 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
-  var cred = null;
-  try { cred = JSON.parse(sessionStorage.getItem('cira_admin') || 'null'); } catch (e) {}
+  var cred = null;   // administrador de la sesion abierta en la app (cookie)
+  try { sessionStorage.removeItem('cira_admin'); } catch (e) {}   // version anterior: guardaba el PIN
 
   function api(url, opts) {
     opts = opts || {};
-    opts.headers = Object.assign({ 'Content-Type': 'application/json', 'X-Admin-Email': cred ? cred.email : '', 'X-Admin-Pin': cred ? cred.pin : '' }, opts.headers || {});
+    if (!(opts.body instanceof FormData)) opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
     return fetch(url, opts).then(function (r) {
       return r.json().catch(function () { return { ok: false, error: 'Error ' + r.status }; }).then(function (d) {
-        if (r.status === 403) { salir(); throw new Error(d.error); }
+        if (r.status === 403) { pedirAcceso(); throw new Error(d.error); }
         return d;
       });
     });
@@ -250,17 +267,27 @@
 
   // ---------- Acceso ----------
   function entrar() { $('vLogin').hidden = true; $('vApp').hidden = false; $('btnSalir').hidden = false; cargarEmpleados().then(cargarHoy); }
-  function salir() { cred = null; try { sessionStorage.removeItem('cira_admin'); } catch (e) {} $('vApp').hidden = true; $('vLogin').hidden = false; $('btnSalir').hidden = true; }
-  $('btnSalir').addEventListener('click', salir);
+  function pedirAcceso() { cred = null; $('vApp').hidden = true; $('vLogin').hidden = false; $('btnSalir').hidden = true; }
+  function verificar() {
+    return fetch('/api/cira/admin/verificar', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok) { cred = { email: d.email }; entrar(); }
+      return d;
+    });
+  }
+  $('btnSalir').addEventListener('click', function () {
+    try { localStorage.removeItem('mantos_user'); } catch (e) {}
+    fetch('/api/users/logout', { method: 'POST' }).catch(function () {}).then(function () { location.href = '/'; });
+  });
   try { var u = JSON.parse(localStorage.getItem('mantos_user') || 'null'); if (u && u.email) $('lEmail').value = u.email; } catch (e) {}
   $('fLogin').addEventListener('submit', function (e) {
     e.preventDefault(); $('lMsg').textContent = '';
-    cred = { email: $('lEmail').value.trim().toLowerCase(), pin: $('lPin').value.trim() };
-    fetch('/api/cira/admin/verificar', { method: 'POST', headers: { 'X-Admin-Email': cred.email, 'X-Admin-Pin': cred.pin } })
+    fetch('/api/users/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('lEmail').value.trim().toLowerCase(), pin: $('lPin').value.trim(), sesion: true }) })
       .then(function (r) { return r.json(); }).then(function (d) {
-        if (!d.ok) { $('lMsg').textContent = d.error || 'No autorizado'; cred = null; return; }
-        try { sessionStorage.setItem('cira_admin', JSON.stringify(cred)); } catch (e) {}
-        $('lPin').value = ''; entrar();
+        if (!d.ok) { $('lMsg').textContent = d.error || 'No autorizado'; return; }
+        $('lPin').value = '';
+        try { localStorage.setItem('mantos_user', JSON.stringify({ id: d.id, nombre: d.nombre, email: d.email, rol: d.rol, permisos: d.permisos })); } catch (e) {}
+        return verificar().then(function (v) { if (!v.ok) $('lMsg').textContent = 'Tu cuenta no tiene rol de administrador.'; });
       }).catch(function () { $('lMsg').textContent = 'No se pudo conectar con el servidor.'; });
   });
 
@@ -316,6 +343,46 @@
       limpiar(); $('eMsg').style.color = 'var(--ok)'; $('eMsg').textContent = msg; cargarEmpleados();
     }).catch(function () {});
   });
+
+  // ---------- Subir lista ----------
+  var IMP = { nuevo: ['c-ok', 'Nuevo'], actualizar: ['c-sal', 'Se actualiza'], igual: ['c-no', 'Sin cambios'], error: ['c-inac', 'No se sube'] };
+  function impMsg(t, color) { $('iMsg').style.color = color || '#555'; $('iMsg').textContent = t; }
+  function impLimpiar() { $('iSubir').hidden = true; $('iPrevia').hidden = true; impMsg(''); }
+  $('iArchivo').addEventListener('change', function () { if (this.files.length) $('iTexto').value = ''; impLimpiar(); });
+  $('iTexto').addEventListener('input', function () { $('iArchivo').value = ''; impLimpiar(); });
+  $('iPlantilla').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeffNúmero,Nombre,Puesto,Sucursal,Entrada,Salida,Tolerancia,Email\r\n'], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'plantilla_empleados.csv'; a.click();
+  });
+  function importar(confirmar) {
+    var fd = new FormData(), f = $('iArchivo').files[0];
+    if (!f && !$('iTexto').value.trim()) { impMsg('Elige un archivo o pega la lista.', 'var(--error)'); return; }
+    if (f) fd.append('archivo', f); else fd.append('texto', $('iTexto').value);
+    if (confirmar) fd.append('confirmar', '1');
+    $('iRevisar').disabled = $('iSubir').disabled = true;
+    impMsg(confirmar ? 'Subiendo…' : 'Revisando…');
+    api('/api/cira/empleados/importar', { method: 'POST', body: fd }).then(function (d) {
+      $('iSubir').hidden = true;
+      if (!d.ok) { $('iPrevia').hidden = true; impMsg(d.error, 'var(--error)'); return; }
+      $('iTabla').innerHTML = d.filas.map(function (r) {
+        return '<tr><td>' + esc(r.numero) + '</td><td>' + esc(r.nombre) + '</td><td><span class="chip ' + IMP[r.accion][0] + '">' + IMP[r.accion][1] + '</span></td><td>' + esc(r.detalle) + '</td></tr>';
+      }).join('');
+      $('iPrevia').hidden = false;
+      var total = d.nuevos + d.actualizados, err = d.errores ? ' · ' + d.errores + ' con error' : '';
+      if (d.aplicado) {
+        $('fImp').reset(); $('iPrevia').hidden = true;
+        impMsg('Listo: ' + d.nuevos + ' nuevos, ' + d.actualizados + ' actualizados' + err + '.', 'var(--ok)'); cargarEmpleados();
+      } else {
+        impMsg(total ? 'Revisa la tabla antes de subir' + err + '.' : 'No hay nada que subir' + err + '.', d.errores ? 'var(--error)' : '');
+        if (total) { $('iSubir').textContent = 'Subir ' + total + (total === 1 ? ' empleado' : ' empleados'); $('iSubir').hidden = false; }
+      }
+    }).catch(function () { impMsg('No se pudo conectar con el servidor.', 'var(--error)'); })
+      .then(function () { $('iRevisar').disabled = $('iSubir').disabled = false; });
+  }
+  $('fImp').addEventListener('submit', function (ev) { ev.preventDefault(); importar(false); });
+  $('iSubir').addEventListener('click', function () { importar(true); });
 
   // ---------- Hoy ----------
   function cargarHoy() {
@@ -419,7 +486,10 @@
     }).catch(function () {});
   });
 
-  if (cred) entrar();
+  // Si ya entro a la app, pasa directo; el formulario solo aparece sin sesion
+  verificar().then(function (d) { if (!d.ok) pedirAcceso(); }).catch(function () {
+    pedirAcceso(); $('lMsg').textContent = 'No se pudo conectar con el servidor.';
+  });
 })();
 </script>
 </body>

@@ -1,7 +1,9 @@
 import os, io, base64, json, hashlib, datetime
 import requests
 from flask import Flask, request, send_file, jsonify, send_from_directory
-from qr_catalog import CATEGORIA_FIJA as QR_CATEGORIA_FIJA, GRUPOS as QR_GRUPOS, PLANTA as QR_PLANTA, PROVEEDORES as QR_PROVEEDORES
+import importar_empleados
+from sesion import Sesion, COOKIE as COOKIE_SESION
+from qr_catalog import CATEGORIA_FIJA as QR_CATEGORIA_FIJA,GRUPOS as QR_GRUPOS, PLANTA as QR_PLANTA, PROVEEDORES as QR_PROVEEDORES
 
 app = Flask(__name__)
  # ══════════════════════════════════════════════════════════
@@ -160,6 +162,10 @@ class SB:
         return r.json() if return_rows and r.text else None
 
 sb = SB()
+sesion = Sesion(SB_KEY)
+
+def _es_https():
+    return request.is_secure or request.headers.get('X-Forwarded-Proto', '').startswith('https')
 
 def init_db():
     pass  # el esquema se crea una sola vez con schema.sql en Supabase Studio
@@ -276,8 +282,17 @@ def login_user():
     if not rows:
         return jsonify({'error': 'Email o PIN incorrecto'}), 401
     row = rows[0]
-    return jsonify({'ok': True, 'id': row['id'], 'nombre': row['nombre'], 'email': row['email'],
+    resp = jsonify({'ok': True, 'id': row['id'], 'nombre': row['nombre'], 'email': row['email'],
                      'rol': row['rol'] or 'usuario', 'permisos': row['permisos'] or ''})
+    # Las firmas digitales tambien usan esta ruta con el PIN de otra persona:
+    # solo se abre sesion cuando la pantalla de entrada lo pide.
+    if d.get('sesion'):
+        sesion.poner(resp, row['email'], hash_pin(pin), _es_https())
+    return resp
+
+@app.route('/api/users/logout', methods=['POST'])
+def logout_user():
+    return sesion.quitar(jsonify({'ok': True}))
 
 @app.route('/api/users/verify', methods=['POST'])
 def verify_user():
@@ -1123,17 +1138,22 @@ except Exception:
 def _ahora():
     return datetime.datetime.now(_TZ)
 
-def _es_admin():
-    """Las rutas de administración piden email + PIN de un usuario con rol admin."""
-    email = (request.headers.get('X-Admin-Email') or '').strip().lower()
-    pin = (request.headers.get('X-Admin-Pin') or '').strip()
-    if not email or not pin:
-        return False
+def _admin_actual():
+    """Administrador de la sesion abierta (cookie), o None. El rol se consulta
+    en cada peticion: si se lo quitan, pierde el acceso de inmediato."""
+    s = sesion.leer(request.cookies.get(COOKIE_SESION))
+    if not s:
+        return None
     try:
-        rows = sb.select('users', select='rol', email='eq.' + email, pin_hash='eq.' + hash_pin(pin))
+        rows = sb.select('users', select='nombre,email,rol,pin_hash', email='eq.' + s['e'])
     except Exception:
-        return False
-    return bool(rows) and rows[0].get('rol') == 'admin'
+        return None
+    if not rows or rows[0].get('rol') != 'admin' or not sesion.vigente(s, rows[0].get('pin_hash')):
+        return None
+    return rows[0]
+
+def _es_admin():
+    return _admin_actual() is not None
 
 def _no_admin():
     return jsonify({'ok': False, 'error': 'Solo un administrador puede hacer esto. Vuelve a entrar con tu email y PIN.'}), 403
@@ -1207,7 +1227,8 @@ def checar():
 
 @app.route('/api/cira/admin/verificar', methods=['POST'])
 def checador_admin_verificar():
-    return jsonify({'ok': True}) if _es_admin() else _no_admin()
+    a = _admin_actual()
+    return jsonify({'ok': True, 'nombre': a['nombre'], 'email': a['email']}) if a else _no_admin()
 
 @app.route('/api/cira/empleados', methods=['GET'])
 def empleados_lista():
@@ -1258,6 +1279,40 @@ def empleados_alta():
         return _error_bd(ex)
     except Exception as ex:
         return _error_bd(ex)
+
+@app.route('/api/cira/empleados/importar', methods=['POST'])
+def empleados_importar():
+    """Sube la lista completa. Sin confirmar=1 solo devuelve la vista previa."""
+    if not _es_admin(): return _no_admin()
+    f = request.files.get('archivo')
+    datos = f.read(5 * 1024 * 1024 + 1) if f else b''
+    if len(datos) > 5 * 1024 * 1024:
+        return jsonify({'ok': False, 'error': 'El archivo pasa de 5 MB.'}), 400
+    try:
+        filas = importar_empleados.leer(datos, f.filename if f else '', request.form.get('texto', ''))
+    except ValueError as ex:
+        return jsonify({'ok': False, 'error': str(ex)}), 400
+    try:
+        actuales = sb.select('empleados', select='id,numero,nombre,email,puesto,sucursal,hora_entrada,hora_salida,tolerancia_min,activo')
+        plan = importar_empleados.planear(filas, actuales)
+        nuevos = [r['datos'] for r in plan if r['accion'] == 'nuevo']
+        cambios = [r for r in plan if r['accion'] == 'actualizar']
+        aplicado = request.form.get('confirmar') == '1'
+        if aplicado:
+            if nuevos:
+                sb.insert('empleados', nuevos, return_rows=False)   # en bloque: entran todos o ninguno
+            for r in cambios:
+                sb.update('empleados', dict(r['datos'], updated_at=_ahora().isoformat()),
+                          return_rows=False, id='eq.' + str(r['id']))
+    except requests.exceptions.HTTPError as ex:
+        if ex.response is not None and ex.response.status_code == 409:
+            return jsonify({'ok': False, 'error': 'Un número se ocupó mientras revisabas. Vuelve a revisar la lista.'}), 409
+        return _error_bd(ex)
+    except Exception as ex:
+        return _error_bd(ex)
+    return jsonify({'ok': True, 'aplicado': aplicado, 'nuevos': len(nuevos), 'actualizados': len(cambios),
+                    'errores': sum(r['accion'] == 'error' for r in plan),
+                    'filas': [{k: r[k] for k in ('fila', 'numero', 'nombre', 'accion', 'detalle')} for r in plan]})
 
 @app.route('/api/cira/empleados/<int:eid>', methods=['PUT'])
 def empleados_editar(eid):
