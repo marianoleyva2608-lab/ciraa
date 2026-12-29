@@ -1,6 +1,6 @@
 import os, io, base64, json, hashlib, datetime
 import requests
-from flask import Flask, request, send_file, jsonify, send_from_directory
+from flask import Flask, request, send_file, jsonify, send_from_directory, redirect
 import importar_empleados
 from sesion import Sesion, COOKIE as COOKIE_SESION
 from qr_catalog import CATEGORIA_FIJA as QR_CATEGORIA_FIJA,GRUPOS as QR_GRUPOS, PLANTA as QR_PLANTA, PROVEEDORES as QR_PROVEEDORES
@@ -1173,8 +1173,8 @@ def _retardo_min(e, ahora):
 @app.route('/checador')
 @app.route('/checador.html')
 def pagina_checador():
-    html = open('checador.html', encoding='utf-8').read()
-    return html, 200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}
+    # El checador de teclado se retiro: solo se checa con ubicacion y selfie
+    return redirect('/checar')
 
 # Checador movil con link propio y sin iniciar sesion: numero de empleado + GPS + selfie.
 @app.route('/checar')
@@ -1197,33 +1197,6 @@ def manifest_checar():
 def pagina_checador_admin():
     html = open('checador-admin.html', encoding='utf-8').read()
     return html, 200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}
-
-@app.route('/api/cira/checador', methods=['POST'])
-def checar():
-    d = request.json or {}
-    numero = str(d.get('numero', '')).strip()
-    if not numero:
-        return jsonify({'ok': False, 'error': 'Escribe tu número de empleado.'}), 400
-    ahora = _ahora()
-    try:
-        rows = sb.select('empleados', select='id,numero,nombre,hora_entrada,tolerancia_min,activo', numero='eq.' + numero)
-        if not rows or not rows[0].get('activo', True):
-            return jsonify({'ok': False, 'error': f'No encuentro el número {numero}. Revisa o avisa a tu encargado.'}), 404
-        e = rows[0]
-        hoy = ahora.date().isoformat()
-        previas = sb.select('checadas', select='id,tipo,hora', order='hora.asc', empleado_id='eq.' + str(e['id']), fecha='eq.' + hoy)
-        if previas:
-            ultima = datetime.datetime.fromisoformat(previas[-1]['hora'].replace('Z', '+00:00'))
-            if (ahora - ultima).total_seconds() < 60:
-                return jsonify({'ok': False, 'error': f"{e['nombre']}, ya checaste tu {previas[-1]['tipo']} hace un momento."}), 409
-        tipo = 'entrada' if len(previas) % 2 == 0 else 'salida'
-        retardo = _retardo_min(e, ahora) if tipo == 'entrada' and not previas else 0
-        sb.insert('checadas', {'empleado_id': e['id'], 'tipo': tipo, 'fecha': hoy, 'hora': ahora.isoformat(),
-                               'retardo_min': retardo, 'sucursal': str(d.get('sucursal', ''))[:60],
-                               'dispositivo': (request.headers.get('User-Agent') or '')[:120]}, return_rows=False)
-    except Exception as ex:
-        return _error_bd(ex)
-    return jsonify({'ok': True, 'nombre': e['nombre'], 'tipo': tipo, 'hora': ahora.strftime('%H:%M'), 'retardo_min': retardo})
 
 @app.route('/api/cira/admin/verificar', methods=['POST'])
 def checador_admin_verificar():
