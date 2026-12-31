@@ -1193,6 +1193,12 @@ def manifest_checar():
                   for t in (192, 512) for p in ('any', 'maskable')]
     })
 
+# Service worker minimo de /checar: algunos navegadores lo piden para poder instalar. No guarda nada en cache.
+@app.route('/checar/sw.js')
+def sw_checar():
+    js = open('sw-checar.js', encoding='utf-8').read()
+    return js, 200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/checar'}
+
 @app.route('/checador/admin')
 @app.route('/checador-admin.html')
 def pagina_checador_admin():
