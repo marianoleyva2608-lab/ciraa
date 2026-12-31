@@ -1193,6 +1193,14 @@ def manifest_checar():
                   for t in (192, 512) for p in ('any', 'maskable')]
     })
 
+# App Android del checador (APK) para instalar desde un enlace.
+@app.route('/checar/app.apk')
+def apk_checar():
+    r = send_from_directory(os.path.dirname(os.path.abspath(__file__)), 'checador.apk', as_attachment=True,
+                            download_name='Checador-CIRA.apk', mimetype='application/vnd.android.package-archive')
+    r.headers['Cache-Control'] = 'no-cache'
+    return r
+
 # Service worker minimo de /checar: algunos navegadores lo piden para poder instalar. No guarda nada en cache.
 @app.route('/checar/sw.js')
 def sw_checar():
