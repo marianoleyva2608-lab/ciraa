@@ -69,6 +69,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
   <h2>Instalar Checador</h2><ol id="ayuda-pasos"></ol>
   <p id="ayuda-nota"></p>
   <button class="b" id="b-ya" style="display:none;background:var(--ok)" onclick="instalar()">Instalar ahora</button>
+  <a class="b" id="b-apk" href="/checar/app.apk" style="display:none;margin-top:14px;padding:13px;font-size:16px;background:var(--ok);text-align:center;text-decoration:none">Descargar app</a>
   <button class="b" onclick="$('ayuda').style.display='none'">Cerrar</button>
 </div></div>
 <script>
@@ -145,12 +146,13 @@ function checar(tipo){
 var avisoInst = null, espera = null, abierta = Date.now(), ua = navigator.userAgent;
 var esIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 var dentroDeApp = /android/i.test(ua) && /; wv\)|FBAN|FBAV|Instagram/i.test(ua);
-var instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+var esAndroid = /android/i.test(ua);
+var instalada = /CiraChecador/.test(ua) || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 if (!instalada) $('b-inst').style.display = 'flex';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/checar/sw.js', {scope: '/checar'}).catch(function(){});
 window.addEventListener('beforeinstallprompt', function(e){
   e.preventDefault(); avisoInst = e;
-  if ($('ayuda').style.display === 'flex') {
+  if (!esAndroid && $('ayuda').style.display === 'flex') {
     clearTimeout(espera);
     $('ayuda-pasos').innerHTML = ''; $('ayuda-nota').textContent = 'Todo listo. Toca el botón para instalar.';
     $('b-ya').style.display = '';
@@ -159,6 +161,7 @@ window.addEventListener('beforeinstallprompt', function(e){
 window.addEventListener('appinstalled', function(){ avisoInst = null; $('b-inst').style.display = 'none'; $('ayuda').style.display = 'none'; });
 function instalar(){
   clearTimeout(espera); $('b-ya').style.display = 'none';
+  if (esAndroid && !dentroDeApp) { $('ayuda').style.display = 'flex'; verPasos(); return; } // APK propio: no depende de Chrome
   if (avisoInst) { var a = avisoInst; avisoInst = null; $('ayuda').style.display = 'none'; a.prompt(); return; }
   if (dentroDeApp) { // WhatsApp, Facebook, etc.: pasar a Chrome, donde sí se puede instalar
     location.href = 'intent://' + location.host + '/checar#Intent;scheme=https;package=com.android.chrome;end'; return;
@@ -173,7 +176,9 @@ function instalar(){
 }
 function verPasos(){
   var pasos = esIOS ? ['Abre este link en Safari', 'Toca Compartir (cuadro con flecha hacia arriba)', 'Toca Agregar a inicio', 'Toca Agregar']
-                    : ['Abre este link en Chrome', 'Toca el menú ⋮ de arriba a la derecha', 'Toca Instalar app o Agregar a la pantalla principal', 'Confirma con Instalar'];
+    : esAndroid ? ['Toca Descargar app', 'Abre el archivo Checador-CIRA.apk', 'Si lo pide, permite instalar apps de Chrome y regresa', 'Toca Instalar']
+    : ['Abre este link en Chrome', 'Toca el menú ⋮ de arriba a la derecha', 'Toca Instalar app', 'Confirma con Instalar'];
+  if (esAndroid) $('b-apk').style.display = 'block';
   $('ayuda-pasos').innerHTML = pasos.map(function(p){ return '<li>' + p + '</li>'; }).join('');
   $('ayuda-nota').textContent = 'Si ya la instalaste, búscala como "Checador" en tu celular.';
 }
