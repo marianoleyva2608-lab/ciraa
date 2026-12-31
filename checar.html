@@ -7,6 +7,9 @@
 <link rel="icon" href="/cira-icon-web.svg">
 <link rel="manifest" href="/checar/manifest.json">
 <meta name="theme-color" content="#162f4e">
+<link rel="apple-touch-icon" href="/icon-checador-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Checador">
 <style>
 :root{--gd:#162f4e;--gm:#3078c6;--ok:#2e7d32;--ng:#c62828;--ts:#616161;--br:#e0e0e0}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -30,10 +33,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
 .btns button:disabled{opacity:.5}
 #err{color:var(--ng);font-size:14px;min-height:18px;margin-top:6px;text-align:center}
 #okmsg{display:none;position:fixed;inset:0;background:rgba(22,47,78,.92);color:#fff;z-index:10;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:22px;font-weight:700;line-height:1.5}
+#b-inst{display:none;margin-left:auto;flex-shrink:0;align-items:center;gap:6px;background:#fff;color:var(--gd);border:0;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;cursor:pointer}
+#ayuda{display:none;position:fixed;inset:0;background:rgba(22,47,78,.92);z-index:11;align-items:center;justify-content:center;padding:20px}
+#ayuda .card{max-width:380px;width:100%;margin:0}
+#ayuda h2{font-size:18px;color:var(--gd)}
+#ayuda ol{margin:12px 0 12px 22px;font-size:16px;line-height:1.7}
+#ayuda p{font-size:13px;color:var(--ts);line-height:1.4}
+#ayuda button{width:100%;margin-top:14px;padding:13px;font-size:16px;background:var(--gm)}
 </style>
 </head>
 <body>
-<div class="hdr"><img src="/logo-cira.png" alt="CIRA"><div><h1>Checador</h1><div class="sub">Entrada y salida</div></div></div>
+<div class="hdr"><img src="/logo-cira.png" alt="CIRA"><div><h1>Checador</h1><div class="sub">Entrada y salida</div></div>
+  <button id="b-inst" onclick="instalar()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Instalar app</button></div>
 <div class="wrap">
   <div class="card">
     <div class="reloj" id="reloj">--:--</div>
@@ -54,6 +65,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
   </div>
 </div>
 <div id="okmsg" onclick="this.style.display='none'"></div>
+<div id="ayuda" onclick="if(event.target===this)this.style.display='none'"><div class="card">
+  <h2>Instalar Checador</h2><ol id="ayuda-pasos"></ol>
+  <p id="ayuda-nota"></p>
+  <button class="b" onclick="$('ayuda').style.display='none'">Entendido</button>
+</div></div>
 <script>
 var pos = null, foto = null, geo = null;
 function $(id){ return document.getElementById(id); }
@@ -121,6 +137,21 @@ function checar(tipo){
     })
     .catch(function(e){ $('err').textContent = e.message || 'Error de conexión'; })
     .then(function(){ $('b-ent').disabled = $('b-sal').disabled = false; });
+}
+// Instalar como app: Android/Chrome abre el aviso del sistema; iPhone no lo permite, se muestran los pasos.
+var avisoInst = null;
+var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if (!instalada) $('b-inst').style.display = 'flex';
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); avisoInst = e; });
+window.addEventListener('appinstalled', function(){ avisoInst = null; $('b-inst').style.display = 'none'; });
+function instalar(){
+  if (avisoInst) { var a = avisoInst; avisoInst = null; a.prompt(); return; }
+  var pasos = esIOS ? ['Abre este link en Safari', 'Toca Compartir (cuadro con flecha hacia arriba)', 'Toca Agregar a inicio', 'Toca Agregar']
+                    : ['Abre este link en Chrome', 'Toca el menú ⋮ de arriba a la derecha', 'Toca Instalar app o Agregar a la pantalla principal', 'Confirma con Instalar'];
+  $('ayuda-pasos').innerHTML = pasos.map(function(p){ return '<li>' + p + '</li>'; }).join('');
+  $('ayuda-nota').textContent = 'Si lo abriste desde WhatsApp o Facebook, copia el link y ábrelo en ' + (esIOS ? 'Safari' : 'Chrome') + '. Si ya la instalaste, búscala en tu pantalla de inicio.';
+  $('ayuda').style.display = 'flex';
 }
 </script>
 </body>

@@ -1187,9 +1187,10 @@ def pagina_checar():
 def manifest_checar():
     return jsonify({
         'name': 'Checador CIRA', 'short_name': 'Checador',
-        'start_url': '/checar', 'scope': '/checar', 'display': 'standalone',
+        'id': '/checar', 'start_url': '/checar', 'scope': '/checar', 'display': 'standalone',
         'background_color': '#f5f5f5', 'theme_color': '#162f4e',
-        'icons': [{'src': '/cira-icon-web.svg', 'sizes': 'any', 'type': 'image/svg+xml', 'purpose': 'any maskable'}]
+        'icons': [{'src': '/icon-checador-%d.png' % t, 'sizes': '%dx%d' % (t, t), 'type': 'image/png', 'purpose': p}
+                  for t in (192, 512) for p in ('any', 'maskable')]
     })
 
 @app.route('/checador/admin')
