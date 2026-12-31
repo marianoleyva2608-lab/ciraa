@@ -68,7 +68,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
 <div id="ayuda" onclick="if(event.target===this)this.style.display='none'"><div class="card">
   <h2>Instalar Checador</h2><ol id="ayuda-pasos"></ol>
   <p id="ayuda-nota"></p>
-  <button class="b" onclick="$('ayuda').style.display='none'">Entendido</button>
+  <button class="b" id="b-ya" style="display:none;background:var(--ok)" onclick="instalar()">Instalar ahora</button>
+  <button class="b" onclick="$('ayuda').style.display='none'">Cerrar</button>
 </div></div>
 <script>
 var pos = null, foto = null, geo = null;
@@ -138,20 +139,43 @@ function checar(tipo){
     .catch(function(e){ $('err').textContent = e.message || 'Error de conexión'; })
     .then(function(){ $('b-ent').disabled = $('b-sal').disabled = false; });
 }
-// Instalar como app: Android/Chrome abre el aviso del sistema; iPhone no lo permite, se muestran los pasos.
-var avisoInst = null;
-var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// Instalar como app. En Android el botón abre el aviso de instalación del sistema. Chrome lo habilita
+// hasta que la persona toca la página y lleva ~30 s en ella, así que si aún no está listo se espera.
+// En iPhone Apple no permite instalar desde un botón: se muestran los pasos.
+var avisoInst = null, espera = null, abierta = Date.now(), ua = navigator.userAgent;
+var esIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var dentroDeApp = /android/i.test(ua) && /; wv\)|FBAN|FBAV|Instagram/i.test(ua);
 var instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 if (!instalada) $('b-inst').style.display = 'flex';
-window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); avisoInst = e; });
-window.addEventListener('appinstalled', function(){ avisoInst = null; $('b-inst').style.display = 'none'; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/checar/sw.js', {scope: '/checar'}).catch(function(){});
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault(); avisoInst = e;
+  if ($('ayuda').style.display === 'flex') {
+    clearTimeout(espera);
+    $('ayuda-pasos').innerHTML = ''; $('ayuda-nota').textContent = 'Todo listo. Toca el botón para instalar.';
+    $('b-ya').style.display = '';
+  }
+});
+window.addEventListener('appinstalled', function(){ avisoInst = null; $('b-inst').style.display = 'none'; $('ayuda').style.display = 'none'; });
 function instalar(){
-  if (avisoInst) { var a = avisoInst; avisoInst = null; a.prompt(); return; }
+  clearTimeout(espera); $('b-ya').style.display = 'none';
+  if (avisoInst) { var a = avisoInst; avisoInst = null; $('ayuda').style.display = 'none'; a.prompt(); return; }
+  if (dentroDeApp) { // WhatsApp, Facebook, etc.: pasar a Chrome, donde sí se puede instalar
+    location.href = 'intent://' + location.host + '/checar#Intent;scheme=https;package=com.android.chrome;end'; return;
+  }
+  $('ayuda').style.display = 'flex';
+  var falta = 40000 - (Date.now() - abierta);
+  if (!esIOS && 'onbeforeinstallprompt' in window && falta > 0) {
+    $('ayuda-pasos').innerHTML = '';
+    $('ayuda-nota').textContent = 'Preparando la instalación… Espera unos segundos sin cerrar esta página.';
+    espera = setTimeout(verPasos, falta);
+  } else verPasos();
+}
+function verPasos(){
   var pasos = esIOS ? ['Abre este link en Safari', 'Toca Compartir (cuadro con flecha hacia arriba)', 'Toca Agregar a inicio', 'Toca Agregar']
                     : ['Abre este link en Chrome', 'Toca el menú ⋮ de arriba a la derecha', 'Toca Instalar app o Agregar a la pantalla principal', 'Confirma con Instalar'];
   $('ayuda-pasos').innerHTML = pasos.map(function(p){ return '<li>' + p + '</li>'; }).join('');
-  $('ayuda-nota').textContent = 'Si lo abriste desde WhatsApp o Facebook, copia el link y ábrelo en ' + (esIOS ? 'Safari' : 'Chrome') + '. Si ya la instalaste, búscala en tu pantalla de inicio.';
-  $('ayuda').style.display = 'flex';
+  $('ayuda-nota').textContent = 'Si ya la instalaste, búscala como "Checador" en tu celular.';
 }
 </script>
 </body>
